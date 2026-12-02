@@ -10,7 +10,7 @@ from .const import (
     WIND_DOWN_MODES,
     WIND_DOWN_PROGRAMS,
 )
-from .entity import TempurPedicBaseEntity
+from .entity import TempurPedicBaseEntity, bed_command
 
 
 async def async_setup_entry(
@@ -80,6 +80,7 @@ class TempurPedicWindDownSelect(TempurPedicBaseEntity, SelectEntity):
         # Fallback to static mode name map
         return WIND_DOWN_MODES.get(mode_id, "Off")
 
+    @bed_command
     async def async_select_option(self, option: str) -> None:
         """Activate the chosen wind-down program or stop if 'Off'."""
         if option == "Off":

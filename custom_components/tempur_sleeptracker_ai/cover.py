@@ -18,7 +18,7 @@ from .const import (
     CONF_PROCESSOR_SERIAL,
     DOMAIN,
 )
-from .entity import TempurPedicBaseEntity
+from .entity import TempurPedicBaseEntity, bed_command
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -97,16 +97,19 @@ class TempurPedicHeadCover(TempurPedicBaseEntity, CoverEntity):
         """A bed is never 'closed' — always report open regardless of position."""
         return False
 
+    @bed_command
     async def async_open_cover(self, **kwargs: Any) -> None:
         """Raise head elevation by one nudge (110, stop 107)."""
         await self._api.async_head_up(hold_secs=ACTUATOR_NUDGE_SECS)
         await self.coordinator.async_request_refresh()
 
+    @bed_command
     async def async_close_cover(self, **kwargs: Any) -> None:
         """Lower head elevation by one nudge (111, stop 107)."""
         await self._api.async_head_down(hold_secs=ACTUATOR_NUDGE_SECS)
         await self.coordinator.async_request_refresh()
 
+    @bed_command
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         """Move head to the requested position percentage.
 
@@ -173,16 +176,19 @@ class TempurPedicFootCover(TempurPedicBaseEntity, CoverEntity):
         """A bed is never 'closed' — always report open regardless of position."""
         return False
 
+    @bed_command
     async def async_open_cover(self, **kwargs: Any) -> None:
         """Raise foot elevation by one nudge (112, stop 108)."""
         await self._api.async_foot_up(hold_secs=ACTUATOR_NUDGE_SECS)
         await self.coordinator.async_request_refresh()
 
+    @bed_command
     async def async_close_cover(self, **kwargs: Any) -> None:
         """Lower foot elevation by one nudge (113, stop 108)."""
         await self._api.async_foot_down(hold_secs=ACTUATOR_NUDGE_SECS)
         await self.coordinator.async_request_refresh()
 
+    @bed_command
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         """Move foot to the requested position percentage.
 
@@ -251,11 +257,13 @@ class TempurPedicLumbarCover(TempurPedicBaseEntity, CoverEntity):
         """Unknown — follows from the unknown position."""
         return None
 
+    @bed_command
     async def async_open_cover(self, **kwargs: Any) -> None:
         """Extend lumbar support by one nudge (114, stop 106)."""
         await self._api.async_lumbar_up(hold_secs=ACTUATOR_NUDGE_SECS)
         await self.coordinator.async_request_refresh()
 
+    @bed_command
     async def async_close_cover(self, **kwargs: Any) -> None:
         """Retract lumbar support by one nudge (115, stop 106)."""
         await self._api.async_lumbar_down(hold_secs=ACTUATOR_NUDGE_SECS)

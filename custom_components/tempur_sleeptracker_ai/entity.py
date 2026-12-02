@@ -1,8 +1,12 @@
 """Base entity class for Tempur-Pedic Sleeptracker-AI integration."""
-from typing import Any, Dict
+import functools
+from typing import Any, Awaitable, Callable, Dict, TypeVar
+
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .api import TempurPedicError
 from .const import (
     CONF_BED_NAME,
     CONF_MODEL,
@@ -10,6 +14,26 @@ from .const import (
     DOMAIN,
     MANUFACTURER,
 )
+
+
+_F = TypeVar("_F", bound=Callable[..., Awaitable[Any]])
+
+
+def bed_command(func: _F) -> _F:
+    """Turn integration errors from an entity action into HomeAssistantError.
+
+    HA shows a HomeAssistantError's message to the user (app, voice
+    assistants); any other exception surfaces as "Unknown error".
+    """
+
+    @functools.wraps(func)
+    async def wrapper(self, *args: Any, **kwargs: Any) -> Any:
+        try:
+            return await func(self, *args, **kwargs)
+        except TempurPedicError as err:
+            raise HomeAssistantError(f"Bed command failed: {err}") from err
+
+    return wrapper  # type: ignore[return-value]
 
 
 class TempurPedicBaseEntity(CoordinatorEntity):

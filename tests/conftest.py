@@ -97,6 +97,10 @@ _module(
 )
 _module("homeassistant.config_entries", ConfigEntry=type("ConfigEntry", (), {}))
 _module("homeassistant.core", HomeAssistant=type("HomeAssistant", (), {}))
+_module(
+    "homeassistant.exceptions",
+    HomeAssistantError=type("HomeAssistantError", (Exception,), {}),
+)
 
 
 class CoverEntityFeature(enum.IntFlag):

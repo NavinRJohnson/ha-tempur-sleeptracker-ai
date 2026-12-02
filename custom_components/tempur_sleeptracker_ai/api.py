@@ -60,6 +60,10 @@ class TempurPedicConnectionError(TempurPedicError):
     """Exception for network and communication failures."""
 
 
+class TempurPedicCommandError(TempurPedicError):
+    """The cloud answered, but reported that the command failed."""
+
+
 def _normalize_expiration(value: Any, now: int) -> Optional[int]:
     """Return the token expiry as an absolute epoch time in seconds.
 
@@ -610,4 +614,13 @@ class TempurPedicApiClient:
             "clientVersion": CLIENT_VERSION,
             "id": "TEST_ANDROID_adjustableBaseControls",
         }
-        return await self._async_post_authorized(ENDPOINT_BASE_CONTROLS, payload)
+        data = await self._async_post_authorized(ENDPOINT_BASE_CONTROLS, payload)
+        # HTTP 200 does not mean the bed accepted the command: the cloud
+        # reports failures (e.g. processor offline) in statusCode.
+        status_code = data.get("statusCode") if isinstance(data, dict) else None
+        if status_code not in (None, 0):
+            raise TempurPedicCommandError(
+                f"Bed rejected command {bed_control_command}: "
+                f"{data.get('statusMessage') or 'statusCode ' + str(status_code)}"
+            )
+        return data

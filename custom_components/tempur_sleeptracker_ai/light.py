@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import CONF_PROCESSOR_SERIAL, DOMAIN
-from .entity import TempurPedicBaseEntity
+from .entity import TempurPedicBaseEntity, bed_command
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -47,12 +47,14 @@ class TempurPedicPanelLight(TempurPedicBaseEntity, LightEntity):
         data = self.coordinator.data or {}
         return bool(data.get("panel_light") or data.get("safety_light"))
 
+    @bed_command
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on the underbed light."""
         if not self.is_on:
             await self._api.async_toggle_light()
             await self.coordinator.async_request_refresh()
 
+    @bed_command
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn off the underbed light."""
         if self.is_on:

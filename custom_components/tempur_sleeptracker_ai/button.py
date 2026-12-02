@@ -6,7 +6,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import CONF_PROCESSOR_SERIAL, DOMAIN
-from .entity import TempurPedicBaseEntity
+from .entity import TempurPedicBaseEntity, bed_command
 
 
 async def async_setup_entry(
@@ -60,6 +60,7 @@ class TempurPedicFlatPresetButton(TempurPedicBaseEntity, ButtonEntity):
         serial = entry.data.get(CONF_PROCESSOR_SERIAL, entry.entry_id)
         self._attr_unique_id = f"{serial}_preset_flat"
 
+    @bed_command
     async def async_press(self) -> None:
         await self._api.async_preset_flat()
         await self.coordinator.async_request_refresh()
@@ -77,6 +78,7 @@ class TempurPedicZeroGPresetButton(TempurPedicBaseEntity, ButtonEntity):
         serial = entry.data.get(CONF_PROCESSOR_SERIAL, entry.entry_id)
         self._attr_unique_id = f"{serial}_preset_zero_g"
 
+    @bed_command
     async def async_press(self) -> None:
         await self._api.async_preset_zero_g()
         await self.coordinator.async_request_refresh()
@@ -94,6 +96,7 @@ class TempurPedicTVPresetButton(TempurPedicBaseEntity, ButtonEntity):
         serial = entry.data.get(CONF_PROCESSOR_SERIAL, entry.entry_id)
         self._attr_unique_id = f"{serial}_preset_tv"
 
+    @bed_command
     async def async_press(self) -> None:
         await self._api.async_preset_tv()
         await self.coordinator.async_request_refresh()
@@ -111,6 +114,7 @@ class TempurPedicQuietModePresetButton(TempurPedicBaseEntity, ButtonEntity):
         serial = entry.data.get(CONF_PROCESSOR_SERIAL, entry.entry_id)
         self._attr_unique_id = f"{serial}_preset_quiet_mode"
 
+    @bed_command
     async def async_press(self) -> None:
         await self._api.async_preset_quiet_mode()
         await self.coordinator.async_request_refresh()
@@ -128,6 +132,7 @@ class TempurPedicFavorite1PresetButton(TempurPedicBaseEntity, ButtonEntity):
         serial = entry.data.get(CONF_PROCESSOR_SERIAL, entry.entry_id)
         self._attr_unique_id = f"{serial}_preset_favorite_1"
 
+    @bed_command
     async def async_press(self) -> None:
         await self._api.async_preset_favorite_1()
         await self.coordinator.async_request_refresh()
@@ -145,6 +150,7 @@ class TempurPedicFavorite2PresetButton(TempurPedicBaseEntity, ButtonEntity):
         serial = entry.data.get(CONF_PROCESSOR_SERIAL, entry.entry_id)
         self._attr_unique_id = f"{serial}_preset_favorite_2"
 
+    @bed_command
     async def async_press(self) -> None:
         await self._api.async_preset_favorite_2()
         await self.coordinator.async_request_refresh()
@@ -166,6 +172,7 @@ class TempurPedicMassageHeadStrengthButton(TempurPedicBaseEntity, ButtonEntity):
         serial = entry.data.get(CONF_PROCESSOR_SERIAL, entry.entry_id)
         self._attr_unique_id = f"{serial}_massage_head_strength"
 
+    @bed_command
     async def async_press(self) -> None:
         await self._api.async_massage_head_strength_step()
         await self.coordinator.async_request_refresh()
@@ -183,6 +190,7 @@ class TempurPedicMassageFootStrengthButton(TempurPedicBaseEntity, ButtonEntity):
         serial = entry.data.get(CONF_PROCESSOR_SERIAL, entry.entry_id)
         self._attr_unique_id = f"{serial}_massage_foot_strength"
 
+    @bed_command
     async def async_press(self) -> None:
         await self._api.async_massage_foot_strength_step()
         await self.coordinator.async_request_refresh()
@@ -200,6 +208,7 @@ class TempurPedicMassageFreq28Button(TempurPedicBaseEntity, ButtonEntity):
         serial = entry.data.get(CONF_PROCESSOR_SERIAL, entry.entry_id)
         self._attr_unique_id = f"{serial}_massage_freq_28hz"
 
+    @bed_command
     async def async_press(self) -> None:
         await self._api.async_massage_freq_28hz()
         await self.coordinator.async_request_refresh()
@@ -217,6 +226,7 @@ class TempurPedicMassageFreq40Button(TempurPedicBaseEntity, ButtonEntity):
         serial = entry.data.get(CONF_PROCESSOR_SERIAL, entry.entry_id)
         self._attr_unique_id = f"{serial}_massage_freq_40hz"
 
+    @bed_command
     async def async_press(self) -> None:
         await self._api.async_massage_freq_40hz()
         await self.coordinator.async_request_refresh()
@@ -234,6 +244,7 @@ class TempurPedicMassageCyclePatternButton(TempurPedicBaseEntity, ButtonEntity):
         serial = entry.data.get(CONF_PROCESSOR_SERIAL, entry.entry_id)
         self._attr_unique_id = f"{serial}_massage_cycle_pattern"
 
+    @bed_command
     async def async_press(self) -> None:
         await self._api.async_massage_cycle_pattern()
         await self.coordinator.async_request_refresh()
@@ -255,6 +266,7 @@ class TempurPedicStopWindDownButton(TempurPedicBaseEntity, ButtonEntity):
         serial = entry.data.get(CONF_PROCESSOR_SERIAL, entry.entry_id)
         self._attr_unique_id = f"{serial}_stop_wind_down"
 
+    @bed_command
     async def async_press(self) -> None:
         await self._api.async_stop_wind_down()
         await self.coordinator.async_request_refresh()
@@ -272,6 +284,7 @@ class TempurPedicRefreshStatusButton(TempurPedicBaseEntity, ButtonEntity):
         serial = entry.data.get(CONF_PROCESSOR_SERIAL, entry.entry_id)
         self._attr_unique_id = f"{serial}_refresh_status"
 
+    @bed_command
     async def async_press(self) -> None:
         await self.coordinator.async_request_refresh()
 
