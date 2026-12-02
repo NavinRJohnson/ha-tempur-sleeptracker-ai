@@ -50,9 +50,11 @@ class TempurPedicHeadCover(TempurPedicBaseEntity, CoverEntity):
     _attr_icon = "mdi:bed"
     # No SET_POSITION (removed 2026-12-01): there is no sound calibration.
     # Holding the motor for a time computed from an estimated pulse rate
-    # (71/s, possibly 47/s) and an assumed 60 deg full travel gave holds
-    # of up to 198 s, capped at 45 s: any target above ~25% drove the head
-    # most of the way up, and the service call blocked for 45 s. Position
+    # (71/s) and an assumed 60 deg full travel gave holds of up to 198 s,
+    # capped at 45 s, and the service call blocked that long. A live
+    # measurement later put the real rate at ~480-720 pulses/s, so every
+    # computed hold overshot 7-10x: any target above a few percent drove
+    # the head to the end of its travel. Position
     # is still reported (display only); re-add SET_POSITION once a timed
     # full-travel measurement exists.
     # No STOP feature on any cover (removed 2026-10-27):
