@@ -37,6 +37,8 @@ from .const import (
     ENDPOINT_GET_BY_TYPE,
     ENDPOINT_WEBUI,
     MASSAGE_ADJUSTMENT_ACTIVE,
+    STOP_ATTEMPTS,
+    STOP_RETRY_DELAY_SECS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -375,12 +377,41 @@ class TempurPedicApiClient:
         is sent from a finally block so the motor is halted even if the
         hold is cancelled (e.g. HA shutting down or the caller being
         cancelled) or the sleep raises.
+
+        The start command is inside the try as well: a start that times
+        out or errors may still have reached the bed (a slow cloud
+        delivers the command but the reply never arrives), so the stop
+        is sent whatever happened to the start. The stop is retried,
+        because a single failed stop would otherwise leave the motor
+        running to the end of its travel.
         """
-        await self.async_send_command(start_cmd, request_status=False)
         try:
+            await self.async_send_command(start_cmd, request_status=False)
             await asyncio.sleep(hold_secs)
         finally:
-            await self.async_send_command(stop_cmd, request_status=False)
+            await self._async_send_stop(stop_cmd)
+
+    async def _async_send_stop(self, stop_cmd: int) -> None:
+        """Send a motor stop, retrying on failure.
+
+        Raises the last error if every attempt fails.
+        """
+        for attempt in range(1, STOP_ATTEMPTS + 1):
+            try:
+                await self.async_send_command(stop_cmd, request_status=False)
+                return
+            except TempurPedicError as err:
+                if attempt == STOP_ATTEMPTS:
+                    _LOGGER.error(
+                        "Stop command %s failed after %d attempts; the motor "
+                        "may still be running: %s", stop_cmd, attempt, err,
+                    )
+                    raise
+                _LOGGER.warning(
+                    "Stop command %s failed (attempt %d of %d), retrying: %s",
+                    stop_cmd, attempt, STOP_ATTEMPTS, err,
+                )
+                await asyncio.sleep(STOP_RETRY_DELAY_SECS)
 
     async def async_head_up(self, hold_secs: float = 1.5) -> None:
         """Move head elevation up (110), then stop (107) after hold_secs."""
