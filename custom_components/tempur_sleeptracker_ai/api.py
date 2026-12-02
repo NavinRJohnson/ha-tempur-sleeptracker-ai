@@ -36,10 +36,13 @@ from .const import (
     ENDPOINT_BASE_CONTROLS,
     ENDPOINT_GET_BY_TYPE,
     ENDPOINT_WEBUI,
+    EPOCH_MILLIS_THRESHOLD,
+    EPOCH_THRESHOLD_SECS,
     FORCED_LOGIN_MIN_INTERVAL_SECS,
     MASSAGE_ADJUSTMENT_ACTIVE,
     STOP_ATTEMPTS,
     STOP_RETRY_DELAY_SECS,
+    TOKEN_REFRESH_MARGIN_SECS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,6 +58,29 @@ class TempurPedicAuthError(TempurPedicError):
 
 class TempurPedicConnectionError(TempurPedicError):
     """Exception for network and communication failures."""
+
+
+def _normalize_expiration(value: Any, now: int) -> Optional[int]:
+    """Return the token expiry as an absolute epoch time in seconds.
+
+    It is not known whether the cloud's ``expirationTimeSecs`` is an epoch
+    time or a lifetime in seconds. Read as an epoch, a lifetime (say 3600)
+    is a moment in 1970, so the token always looked about to expire and
+    every request logged in again. Any value below EPOCH_THRESHOLD_SECS
+    (2001-09-09; no real epoch expiry can be that old) is a lifetime,
+    counted from ``now``. Epoch times in milliseconds are scaled down.
+    """
+    try:
+        secs = int(value)
+    except (TypeError, ValueError):
+        return None
+    if secs <= 0:
+        return None
+    if secs >= EPOCH_MILLIS_THRESHOLD:
+        return secs // 1000
+    if secs < EPOCH_THRESHOLD_SECS:
+        return now + secs
+    return secs
 
 
 class TempurPedicApiClient:
@@ -136,19 +162,30 @@ class TempurPedicApiClient:
             raise TempurPedicAuthError(f"Authentication failed: {msg}")
 
         self._token = data["token"]
-        self._token_expiration = data.get("expirationTimeSecs")
+        self._token_expiration = _normalize_expiration(
+            data.get("expirationTimeSecs"), int(time.time())
+        )
         self._user_id_token = data.get("userIDToken")
 
         _LOGGER.debug(
-            "Authenticated successfully with TSI Sleeptracker. Expiration: %s",
+            "Authenticated successfully with TSI Sleeptracker. Expiration: %s "
+            "(raw expirationTimeSecs: %s)",
             self._token_expiration,
+            data.get("expirationTimeSecs"),
         )
         return data
 
     async def async_ensure_authenticated(self) -> None:
         """Ensure client has an active token, re-authenticating if needed."""
         now = int(time.time())
-        if not self._token or (self._token_expiration and (self._token_expiration - now) < 300):
+        # The cloud issues 300 s tokens (observed live), so the old 300 s
+        # margin made every request log in first. A small margin is enough:
+        # a token that expires early anyway is caught by the 401/403
+        # re-login in _async_post_authorized.
+        if not self._token or (
+            self._token_expiration
+            and (self._token_expiration - now) < TOKEN_REFRESH_MARGIN_SECS
+        ):
             _LOGGER.debug("Token missing or near expiration; refreshing session...")
             await self.async_login()
 

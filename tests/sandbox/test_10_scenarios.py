@@ -90,6 +90,21 @@ async def test_04_token_reused_not_relogin_every_poll(hass, aioclient_mock, free
     assert n <= 2
 
 
+async def test_04b_short_lived_epoch_token_not_relogin_every_poll(
+        hass, aioclient_mock, freezer):
+    """The real cloud (pilot, 2026-12-01): epoch expiry, 300 s tokens.
+    One login per token lifetime, not one per poll."""
+    cloud = split_king_one_processor(aioclient_mock, expiration="absolute", ttl=300)
+    await add_bed(hass, SLEEPER_A)
+    before = len(cloud.logins())
+    await poll_for(hass, freezer, 3600)
+    n = len(cloud.logins()) - before
+    polls = len([e for e in cloud.log if e["endpoint"] == "controls"])
+    print(f"\nRESULT (300 s epoch tokens): {n} logins in 1 h ({n*24}/day) "
+          f"across {polls} status polls")
+    assert n <= 3600 // (300 - 60)
+
+
 async def test_05_brief_auth_glitch_recovers_without_password(hass, aioclient_mock, freezer):
     """Two 403s in a row (a cloud hiccup) must not leave the bed dead until
     someone re-types the password."""

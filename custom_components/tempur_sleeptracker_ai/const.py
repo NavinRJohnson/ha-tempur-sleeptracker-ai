@@ -117,6 +117,15 @@ STOP_RETRY_DELAY_SECS: float = 0.5
 # window is treated as transient rather than logging in again, so a
 # persistent rejection can't turn into a login on every poll.
 FORCED_LOGIN_MIN_INTERVAL_SECS: float = 300.0
+# Refresh a token this long before it expires. Tokens last 300 s
+# (observed live, 2026-12-01), so the margin must stay well below that.
+# 30 s covers one request's 15 s timeout with room to spare.
+TOKEN_REFRESH_MARGIN_SECS: int = 30
+# expirationTimeSecs is an absolute epoch time in seconds (observed live,
+# 2026-12-01). Normalized defensively anyway: below 1e9 (2001-09-09) it
+# can only be a lifetime; at or above 1e12 it is epoch milliseconds.
+EPOCH_THRESHOLD_SECS: int = 1_000_000_000
+EPOCH_MILLIS_THRESHOLD: int = 1_000_000_000_000
 
 # Configuration Keys
 CONF_DEVICE_ID        = "device_id"
