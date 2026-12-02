@@ -5,6 +5,7 @@ from typing import Any
 from homeassistant.components.light import ColorMode, LightEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import CONF_PROCESSOR_SERIAL, DOMAIN
@@ -50,13 +51,27 @@ class TempurPedicPanelLight(TempurPedicBaseEntity, LightEntity):
     @bed_command
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on the underbed light."""
-        if not self.is_on:
-            await self._api.async_toggle_light()
-            await self.coordinator.async_request_refresh()
+        await self._async_set(True)
 
     @bed_command
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn off the underbed light."""
-        if self.is_on:
+        await self._async_set(False)
+
+    async def _async_set(self, on: bool) -> None:
+        """Drive the light to ``on`` with the toggle-only command.
+
+        The cloud only offers a toggle (230), so the current state must be
+        right before sending it. The cached state can be up to one poll
+        old (the remote or the app may have changed the light since), and
+        toggling on stale state does the opposite of what was asked. So
+        fetch fresh state first, and refuse to toggle blind if that fails.
+        """
+        await self.coordinator.async_refresh()
+        if not self.coordinator.last_update_success:
+            raise HomeAssistantError(
+                "Could not read the underbed light's current state; not toggling it"
+            )
+        if self.is_on != on:
             await self._api.async_toggle_light()
             await self.coordinator.async_request_refresh()
