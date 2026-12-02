@@ -12,7 +12,6 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
     ACTUATOR_NUDGE_SECS,
-    ACTUATOR_PULSES_PER_SEC,
     CONF_FOOT_TICKS,
     CONF_HEAD_TICKS,
     CONF_PROCESSOR_SERIAL,
@@ -25,21 +24,6 @@ _LOGGER = logging.getLogger(__name__)
 # Typical maximum elevation angles in degrees
 MAX_HEAD_DEGREES = 60.0
 MAX_FOOT_DEGREES = 45.0
-
-# Clamp hold duration so a single HA action can't run the motor indefinitely
-_MIN_HOLD_SECS = 0.2
-_MAX_HOLD_SECS = 45.0
-
-
-def _hold_duration(delta_pulses: float) -> float:
-    """Convert a pulse-count delta to a motor hold duration in seconds.
-
-    Uses the estimated ACTUATOR_PULSES_PER_SEC constant.  The result is
-    clamped to a safe range so network jitter or extreme position deltas
-    never stall HA or overdrive the motor.
-    """
-    secs = abs(delta_pulses) / ACTUATOR_PULSES_PER_SEC
-    return max(_MIN_HOLD_SECS, min(_MAX_HOLD_SECS, secs))
 
 
 async def async_setup_entry(
@@ -64,13 +48,19 @@ class TempurPedicHeadCover(TempurPedicBaseEntity, CoverEntity):
 
     _attr_name = "Head elevation"
     _attr_icon = "mdi:bed"
+    # No SET_POSITION (removed 2026-12-01): there is no sound calibration.
+    # Holding the motor for a time computed from an estimated pulse rate
+    # (71/s, possibly 47/s) and an assumed 60 deg full travel gave holds
+    # of up to 198 s, capped at 45 s: any target above ~25% drove the head
+    # most of the way up, and the service call blocked for 45 s. Position
+    # is still reported (display only); re-add SET_POSITION once a timed
+    # full-travel measurement exists.
     # No STOP feature on any cover (removed 2026-10-27):
     # every move here is a short nudge that stops itself, so a stop button
     # only ever appeared to do nothing. The protocol stop commands are
     # still sent internally at the end of every actuation.
     _attr_supported_features = (
-        CoverEntityFeature.SET_POSITION
-        | CoverEntityFeature.OPEN
+        CoverEntityFeature.OPEN
         | CoverEntityFeature.CLOSE
     )
 
@@ -109,38 +99,6 @@ class TempurPedicHeadCover(TempurPedicBaseEntity, CoverEntity):
         await self._api.async_head_down(hold_secs=ACTUATOR_NUDGE_SECS)
         await self.coordinator.async_request_refresh()
 
-    @bed_command
-    async def async_set_cover_position(self, **kwargs: Any) -> None:
-        """Move head to the requested position percentage.
-
-        Calculates how long to hold the motor based on the pulse delta between
-        current and target positions, then issues the appropriate direction command.
-        """
-        target_pos = kwargs.get("position", 0)
-        current = self.current_cover_position
-
-        if target_pos == current:
-            return
-
-        target_pulse = (target_pos / 100.0) * self._max_pulse
-        # Use the raw pulse count, not a round-trip through the rounded
-        # percentage — the old code lost up to ~1% of full travel of delta.
-        current_pulse = float((self.coordinator.data or {}).get("head_pulse", 0))
-        delta = target_pulse - current_pulse
-        hold = _hold_duration(delta)
-
-        _LOGGER.debug(
-            "Head set_position: current=%d%% target=%d%% delta_pulses=%.0f hold=%.2fs",
-            current, target_pos, delta, hold,
-        )
-
-        if delta > 0:
-            await self._api.async_head_up(hold_secs=hold)
-        else:
-            await self._api.async_head_down(hold_secs=hold)
-
-        await self.coordinator.async_request_refresh()
-
 
 class TempurPedicFootCover(TempurPedicBaseEntity, CoverEntity):
     """Foot elevation cover entity."""
@@ -148,8 +106,7 @@ class TempurPedicFootCover(TempurPedicBaseEntity, CoverEntity):
     _attr_name = "Foot elevation"
     _attr_icon = "mdi:bed"
     _attr_supported_features = (
-        CoverEntityFeature.SET_POSITION
-        | CoverEntityFeature.OPEN
+        CoverEntityFeature.OPEN
         | CoverEntityFeature.CLOSE
     )
 
@@ -186,37 +143,6 @@ class TempurPedicFootCover(TempurPedicBaseEntity, CoverEntity):
     async def async_close_cover(self, **kwargs: Any) -> None:
         """Lower foot elevation by one nudge (113, stop 108)."""
         await self._api.async_foot_down(hold_secs=ACTUATOR_NUDGE_SECS)
-        await self.coordinator.async_request_refresh()
-
-    @bed_command
-    async def async_set_cover_position(self, **kwargs: Any) -> None:
-        """Move foot to the requested position percentage.
-
-        Calculates how long to hold the motor based on the pulse delta between
-        current and target positions, then issues the appropriate direction command.
-        """
-        target_pos = kwargs.get("position", 0)
-        current = self.current_cover_position
-
-        if target_pos == current:
-            return
-
-        target_pulse = (target_pos / 100.0) * self._max_pulse
-        # Raw pulse count, as in the head cover — see note there.
-        current_pulse = float((self.coordinator.data or {}).get("foot_pulse", 0))
-        delta = target_pulse - current_pulse
-        hold = _hold_duration(delta)
-
-        _LOGGER.debug(
-            "Foot set_position: current=%d%% target=%d%% delta_pulses=%.0f hold=%.2fs",
-            current, target_pos, delta, hold,
-        )
-
-        if delta > 0:
-            await self._api.async_foot_up(hold_secs=hold)
-        else:
-            await self._api.async_foot_down(hold_secs=hold)
-
         await self.coordinator.async_request_refresh()
 
 
@@ -268,4 +194,3 @@ class TempurPedicLumbarCover(TempurPedicBaseEntity, CoverEntity):
         """Retract lumbar support by one nudge (115, stop 106)."""
         await self._api.async_lumbar_down(hold_secs=ACTUATOR_NUDGE_SECS)
         await self.coordinator.async_request_refresh()
-

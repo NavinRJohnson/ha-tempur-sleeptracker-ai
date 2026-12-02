@@ -20,20 +20,6 @@ def run(coro):
 
 
 # ---------------------------------------------------------------------------
-# Hold-duration conversion (uses ACTUATOR_PULSES_PER_SEC = 71)
-# ---------------------------------------------------------------------------
-def test_hold_duration_conversion():
-    assert cover._hold_duration(71) == pytest.approx(1.0)
-    assert cover._hold_duration(710) == pytest.approx(10.0)
-    assert cover._hold_duration(-71) == pytest.approx(1.0)  # direction-agnostic
-
-
-def test_hold_duration_clamps():
-    assert cover._hold_duration(0) == 0.2          # never zero-length
-    assert cover._hold_duration(71 * 1000) == 45.0  # never run away
-
-
-# ---------------------------------------------------------------------------
 # Head cover (ticks set to 10/deg so max travel = 600 pulses)
 # ---------------------------------------------------------------------------
 @pytest.fixture()
@@ -63,27 +49,14 @@ def test_head_open_close_dispatch(head):
     ]
 
 
-def test_head_set_position_up_uses_raw_pulse_delta(head):
-    entity, api, coord = head
-    coord.data["head_pulse"] = 100
-    run(entity.async_set_cover_position(position=50))
-    # target = 50% of 600 = 300 pulses; delta = 200; hold = 200/71 s
-    assert api.calls == [("head_up", pytest.approx(200 / 71))]
+def test_no_cover_advertises_set_position(head, foot, lumbar):
+    """SET_POSITION was removed (2026-12-01): the hold time came from an
+    estimated pulse rate and an assumed full travel, with no timed
+    measurement behind either. Covers keep open/close nudges only."""
+    from homeassistant.components.cover import CoverEntityFeature
 
-
-def test_head_set_position_down(head):
-    entity, api, coord = head
-    coord.data["head_pulse"] = 500
-    run(entity.async_set_cover_position(position=0))
-    assert api.calls[0][0] == "head_down"
-    assert api.calls[0][1] == pytest.approx(500 / 71)
-
-
-def test_head_set_position_noop_when_already_there(head):
-    entity, api, coord = head
-    coord.data["head_pulse"] = 300  # exactly 50%
-    run(entity.async_set_cover_position(position=50))
-    assert api.calls == []
+    for entity, _, _ in (head, foot, lumbar):
+        assert not (entity._attr_supported_features & CoverEntityFeature.SET_POSITION)
 
 
 def test_no_cover_advertises_stop_feature(head, foot, lumbar):
@@ -116,12 +89,6 @@ def test_foot_open_close_dispatch(foot):
         ("foot_up", ACTUATOR_NUDGE_SECS),
         ("foot_down", ACTUATOR_NUDGE_SECS),
     ]
-
-
-def test_foot_set_position_up(foot):
-    entity, api, _ = foot
-    run(entity.async_set_cover_position(position=100))
-    assert api.calls == [("foot_up", pytest.approx(450 / 71))]
 
 
 # ---------------------------------------------------------------------------

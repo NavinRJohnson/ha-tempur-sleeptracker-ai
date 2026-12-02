@@ -107,6 +107,8 @@ ACTUATOR_NUDGE_SECS: float = 1.5        # seconds to hold for a plain open/close
 # measured the same way. If the observed window was actually the full
 # 1.5s nudge, the true rate is ~47/sec and this needs revisiting.
 ACTUATOR_PULSES_PER_SEC: float = 71.0
+# Not used since set_position was removed (2026-12-01): kept as the record
+# of the measurement for when a timed full-travel calibration exists.
 # A failed stop leaves the motor running to the end of its travel, so the
 # stop is retried. Each attempt has its own 15 s request timeout.
 STOP_ATTEMPTS: int = 3

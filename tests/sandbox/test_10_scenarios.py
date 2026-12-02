@@ -236,19 +236,30 @@ async def test_12_double_tap_and_up_down_race(hass, aioclient_mock, motor_holds)
 
 
 async def test_13_set_position_hold_time(hass, aioclient_mock, motor_holds):
-    """Report how long one 'set position' call holds the motor (and the
-    service call) open. Google gives up on slow actions after several seconds."""
-    split_king_one_processor(aioclient_mock)
+    """No cover action may hold the motor (and the service call) open for
+    long: Google gives up on slow actions after several seconds.
+
+    v0.2.3's uncalibrated set_position held for up to the 45 s cap. With
+    no sound calibration it was removed: set_cover_position must be
+    refused without moving anything, and the nudges stay short."""
+    cloud = split_king_one_processor(aioclient_mock)
     await add_bed(hass, SLEEPER_A)
-    await hass.services.async_call("cover", "set_cover_position",
-                                   {"entity_id": "cover.master_bedroom_head_elevation",
-                                    "position": 100}, blocking=True)
-    await hass.services.async_call("cover", "set_cover_position",
-                                   {"entity_id": "cover.master_bedroom_head_elevation",
-                                    "position": 25}, blocking=True)
-    print(f"\nRESULT: flat->100% hold {motor_holds[0]:.1f} s (capped); "
-          f"flat->25% hold {motor_holds[1]:.1f} s")
-    assert max(motor_holds) <= 10
+    cov = "cover.master_bedroom_head_elevation"
+    refused = None
+    try:
+        await hass.services.async_call("cover", "set_cover_position",
+                                       {"entity_id": cov, "position": 100},
+                                       blocking=True)
+    except HomeAssistantError as err:
+        refused = err
+    moved = [c["command"] for c in cloud.commands(SLEEPER_A)]
+    await hass.services.async_call("cover", "open_cover", {"entity_id": cov},
+                                   blocking=True)
+    print(f"\nRESULT: set_position -> "
+          f"{type(refused).__name__ if refused else 'accepted'} "
+          f"(commands sent {moved}); nudge holds {motor_holds}")
+    assert refused is not None and moved == []
+    assert motor_holds and max(motor_holds) <= 10
 
 
 async def test_14_light_turn_off_with_stale_state(hass, aioclient_mock, freezer):
