@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional
 import voluptuous as vol
 
 from homeassistant import config_entries
-from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
+from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, CONF_SCAN_INTERVAL
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -21,7 +21,10 @@ from .const import (
     CONF_HEAD_TICKS,
     CONF_MODEL,
     CONF_PROCESSOR_SERIAL,
+    DEFAULT_SCAN_INTERVAL_SECS,
     DOMAIN,
+    MAX_SCAN_INTERVAL_SECS,
+    MIN_SCAN_INTERVAL_SECS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -46,6 +49,14 @@ class TempurPedicConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._api: Optional[TempurPedicApiClient] = None
         self._devices: List[Dict[str, Any]] = []
         self._reauth_entry: Optional[config_entries.ConfigEntry] = None
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(
+        config_entry: config_entries.ConfigEntry,
+    ) -> "TempurPedicOptionsFlow":
+        """Return the options flow handler."""
+        return TempurPedicOptionsFlow()
 
     async def async_step_user(self, user_input: Optional[Dict[str, Any]] = None) -> config_entries.ConfigFlowResult:
         """Handle the initial user login step."""
@@ -209,3 +220,32 @@ class TempurPedicConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=schema,
             errors=errors,
         )
+
+
+class TempurPedicOptionsFlow(config_entries.OptionsFlow):
+    """Options: how often to poll the cloud for bed status.
+
+    Saving options reloads the entry (the update listener registered in
+    async_setup_entry), which rebuilds the coordinator with the new
+    interval.
+    """
+
+    async def async_step_init(
+        self, user_input: Optional[Dict[str, Any]] = None
+    ) -> config_entries.ConfigFlowResult:
+        """Manage the options."""
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+
+        current = self.config_entry.options.get(
+            CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_SECS
+        )
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_SCAN_INTERVAL, default=current): vol.All(
+                    vol.Coerce(int),
+                    vol.Range(min=MIN_SCAN_INTERVAL_SECS, max=MAX_SCAN_INTERVAL_SECS),
+                ),
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema)

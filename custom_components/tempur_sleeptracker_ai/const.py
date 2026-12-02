@@ -129,6 +129,11 @@ TOKEN_REFRESH_MARGIN_SECS: int = 30
 EPOCH_THRESHOLD_SECS: int = 1_000_000_000
 EPOCH_MILLIS_THRESHOLD: int = 1_000_000_000_000
 
+# Polling (options flow). Default unchanged from the original fixed 30 s.
+DEFAULT_SCAN_INTERVAL_SECS: int = 30
+MIN_SCAN_INTERVAL_SECS: int = 10
+MAX_SCAN_INTERVAL_SECS: int = 3600
+
 # Configuration Keys
 CONF_DEVICE_ID        = "device_id"
 CONF_PROCESSOR_SERIAL = "processor_serial"

@@ -313,3 +313,34 @@ async def test_16_cloud_request_volume(hass, aioclient_mock, freezer):
     for e in cloud.log[start:]:
         by[e["endpoint"]] = by.get(e["endpoint"], 0) + 1
     print(f"\nRESULT: one side, idle hour: {by}; ~{sum(by.values())*24}/day")
+
+
+async def test_17_poll_interval_is_configurable(hass, aioclient_mock, freezer):
+    """The options flow sets the poll interval (default 30 s); saving it
+    takes effect without a restart."""
+    cloud = split_king_one_processor(aioclient_mock)
+    await add_bed(hass, SLEEPER_A)
+    entry = entries(hass)[0]
+
+    def polls():
+        return len([e for e in cloud.log
+                    if e["endpoint"] == "controls" and e["command"] == 500])
+
+    n0 = polls()
+    await poll_for(hass, freezer, 600)
+    default_polls = polls() - n0
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    shown = flow["data_schema"]({})  # the form's default
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"scan_interval": 120})
+    await hass.async_block_till_done()
+    n1 = polls()
+    await poll_for(hass, freezer, 600)
+    slow_polls = polls() - n1
+    print(f"\nRESULT: form default={shown}; options flow -> {result['type']}; "
+          f"polls in 10 min: default {default_polls}, at 120 s {slow_polls}")
+    assert shown == {"scan_interval": 30}
+    assert result["type"] == "create_entry"
+    assert entry.state is ConfigEntryState.LOADED
+    assert 19 <= default_polls <= 21 and 4 <= slow_polls <= 6

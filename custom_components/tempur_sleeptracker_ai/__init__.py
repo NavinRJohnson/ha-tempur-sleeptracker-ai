@@ -5,7 +5,7 @@ import logging
 from typing import Any, Dict
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
+from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -17,10 +17,10 @@ from .api import (
     TempurPedicConnectionError,
     TempurPedicError,
 )
-from .const import DOMAIN, PLATFORMS
+from .const import DEFAULT_SCAN_INTERVAL_SECS, DOMAIN, PLATFORMS
 
 _LOGGER = logging.getLogger(__name__)
-SCAN_INTERVAL = timedelta(seconds=30)
+SCAN_INTERVAL = timedelta(seconds=DEFAULT_SCAN_INTERVAL_SECS)
 
 
 @dataclass
@@ -62,7 +62,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _LOGGER,
         name=f"{DOMAIN}_{entry.entry_id}",
         update_method=async_update_data,
-        update_interval=SCAN_INTERVAL,
+        update_interval=timedelta(
+            seconds=entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_SECS)
+        ),
     )
 
     await coordinator.async_config_entry_first_refresh()

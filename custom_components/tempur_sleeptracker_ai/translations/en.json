@@ -35,5 +35,16 @@
       "already_configured": "This smart bed is already configured.",
       "reauth_successful": "Re-authentication was successful."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sleeptracker-AI options",
+        "description": "How often Home Assistant asks the Sleeptracker cloud for the bed's status. Commands are sent immediately whatever this is set to. Longer intervals mean less cloud traffic but slower updates when the bed is moved with the remote or the app.",
+        "data": {
+          "scan_interval": "Status poll interval (seconds)"
+        }
+      }
+    }
   }
 }
