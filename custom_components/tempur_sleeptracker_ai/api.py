@@ -36,6 +36,7 @@ from .const import (
     ENDPOINT_BASE_CONTROLS,
     ENDPOINT_GET_BY_TYPE,
     ENDPOINT_WEBUI,
+    FORCED_LOGIN_MIN_INTERVAL_SECS,
     MASSAGE_ADJUSTMENT_ACTIVE,
     STOP_ATTEMPTS,
     STOP_RETRY_DELAY_SECS,
@@ -76,6 +77,8 @@ class TempurPedicApiClient:
         self._user_id_token: Optional[str] = None
         self._cached_env_data: Dict[str, Any] = {}
         self._last_env_fetch_time: float = 0.0
+        # monotonic time of the last re-login forced by a 401/403
+        self._last_forced_login: float = float("-inf")
 
     @property
     def token(self) -> Optional[str]:
@@ -160,11 +163,26 @@ class TempurPedicApiClient:
             "User-Agent": "Dalvik/2.1.0 (Linux; U; Android 17; sdk_gphone64_arm64 Build/CE2A.260420.051.A3)",
         }
 
+        # A 401/403 here is not proof the credentials are bad: the cloud
+        # has been seen to return short bursts of them. Only a rejected
+        # fresh login (async_login raising TempurPedicAuthError) means
+        # the password needs re-entering. A rejection that survives a
+        # fresh, accepted login is reported as a connection error, so
+        # the coordinator retries on its next poll instead of opening a
+        # re-authentication flow that stops polling for good.
         try:
             async with asyncio.timeout(15):
                 res = await self._session.post(url, json=payload, headers=headers)
                 if res.status in (401, 403):
+                    now = time.monotonic()
+                    if now - self._last_forced_login < FORCED_LOGIN_MIN_INTERVAL_SECS:
+                        # Logged in moments ago and still rejected: don't
+                        # hammer the auth endpoint (lockout risk).
+                        raise TempurPedicConnectionError(
+                            f"HTTP {res.status} from {url} shortly after a fresh login"
+                        )
                     _LOGGER.debug("Received %s. Attempting to refresh token...", res.status)
+                    self._last_forced_login = now
                     await self.async_login()
                     headers["Authorization"] = f"Bearer {self._token}"
                     res = await self._session.post(url, json=payload, headers=headers)
@@ -174,8 +192,6 @@ class TempurPedicApiClient:
         except TimeoutError as err:
             raise TempurPedicConnectionError(f"Timeout calling endpoint: {url}") from err
         except aiohttp.ClientResponseError as err:
-            if err.status in (401, 403):
-                raise TempurPedicAuthError("Authorization denied by Sleeptracker API") from err
             raise TempurPedicConnectionError(f"HTTP error {err.status} from {url}") from err
         except aiohttp.ClientError as err:
             raise TempurPedicConnectionError(f"Connection error calling {url}: {err}") from err

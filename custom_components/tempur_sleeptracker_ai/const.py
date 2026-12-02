@@ -112,6 +112,12 @@ ACTUATOR_PULSES_PER_SEC: float = 71.0
 STOP_ATTEMPTS: int = 3
 STOP_RETRY_DELAY_SECS: float = 0.5
 
+# Authentication
+# After a 401/403 forces a fresh login, a further 401/403 within this
+# window is treated as transient rather than logging in again, so a
+# persistent rejection can't turn into a login on every poll.
+FORCED_LOGIN_MIN_INTERVAL_SECS: float = 300.0
+
 # Configuration Keys
 CONF_DEVICE_ID        = "device_id"
 CONF_PROCESSOR_SERIAL = "processor_serial"
